@@ -54,22 +54,34 @@ export const injectMainScript = () => {
   }
 }
 
+const SINCERO_SCRIPT_URL = window.appsetting_trustvox_staging === "true"
+  ? "https://static.trustvox.com.br/trustvox-sincero-staging/sincero.js"
+  : "https://static.trustvox.com.br/sincero/sincero.js";
+
+const runSinceroInitializer = () => {
+  if (typeof window !== "undefined" && window._trustvox_initializer && typeof window._trustvox_initializer.initialize === "function") {
+    window._trustvox_initializer.initialize();
+  }
+};
+
 export const injectWidgetScripts = () => {
   cleanUpScript();
   injectMainScript();
 
   // All scripts
   const scriptTags = [
-    window.appsetting_trustvox_staging === "true" ? "https://static.trustvox.com.br/trustvox-sincero-staging/sincero.js" : "https://static.trustvox.com.br/sincero/sincero.js",
+    SINCERO_SCRIPT_URL,
     window.appsetting_trustvox_staging === "true" ? "https://storage.googleapis.com/trustvox-rate-staging/widget.js" : "https://rate.trustvox.com.br/widget.js"
   ];
 
   const isScriptIncluded = (src) => {
     var scripts = document.getElementsByTagName("script");
     for (var i = 0; i < scripts.length; i++)
-      if (scripts[i].getAttribute('src') == src) return true;
+      if (scripts[i].getAttribute("src") == src) return true;
     return false;
-  }
+  };
+
+  const sinceroAlreadyInPage = isScriptIncluded(SINCERO_SCRIPT_URL);
 
   for (const script of scriptTags) {
     if (isScriptIncluded(script)) continue;
@@ -79,7 +91,23 @@ export const injectWidgetScripts = () => {
     newScript.src = script;
     newScript.setAttribute("async", "true");
 
+    if (script === SINCERO_SCRIPT_URL) {
+      newScript.onload = () => {
+        runSinceroInitializer();
+      };
+    }
+
     document.querySelector("body").appendChild(newScript);
+  }
+
+  if (sinceroAlreadyInPage) {
+    if (typeof requestAnimationFrame !== "undefined") {
+      requestAnimationFrame(() => {
+        setTimeout(runSinceroInitializer, 0);
+      });
+    } else {
+      setTimeout(runSinceroInitializer, 100);
+    }
   }
 }
 
